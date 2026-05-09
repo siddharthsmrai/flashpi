@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Pi Forever - Ultra Edition</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background: radial-gradient(circle at center, #2c3e50, #000000);
+            color: #00ff41; /* Classic Matrix Green */
+            padding: 20px;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* Custom Pi Cursor using an SVG Data URI */
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://w3.org' width='32' height='32' style='font-size:24px'><text y='20'>π</text></svg>"), auto;
+        }
+
+        h1 {
+            font-weight: 900;
+            font-size: 3.5rem;
+            color: #f7c59f;
+            text-shadow: 0 0 20px #f7c59f;
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(5px);
+            border: 1px solid #f7c59f;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #limitInput {
+            width: 100px;
+            background: #222;
+            color: #f7c59f;
+            border: 1px solid #f7c59f;
+            padding: 8px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        button {
+            background: #f7c59f;
+            color: #1a1a1a;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            font-weight: 900;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px #f7c59f;
+        }
+
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+
+        #piContainer {
+            width: 85vw;
+            height: 60vh;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            padding: 20px;
+            overflow-y: auto;
+            word-break: break-all;
+            line-height: 1.6;
+            font-size: 1.2rem;
+            box-shadow: inset 0 0 20px #000;
+            border: 1px solid #333;
+        }
+
+        .decimal { color: #f7c59f; font-weight: bold; }
+        .stats { margin-top: 10px; font-size: 0.9rem; color: #888; }
+    </style>
+</head>
+<body>
+
+    <h1>π FOREVER</h1>
+
+    <div class="controls">
+        <label>Digits:</label>
+        <input type="number" id="limitInput" value="1000" min="1">
+        <button id="startBtn" onclick="startPi()">Generate</button>
+        <button onclick="toggleInfinite()">∞ Infinite Mode</button>
+        <button style="background:#ff4b2b" onclick="stopPi()">Stop</button>
+    </div>
+
+    <div id="piContainer">
+        <span id="intPart"></span><span class="decimal" id="dot"></span><span id="digits"></span>
+    </div>
+
+    <div class="stats" id="stats">Ready...</div>
+
+    <script>
+        let isRunning = false;
+        let infiniteMode = false;
+        let currentLimit = 1000;
+
+        // Spigot Algorithm as a Generator to prevent UI freezing
+        async function* piGenerator() {
+            let q = 1n, r = 0n, t = 1n, k = 1n, n = 3n, l = 3n;
+            while (true) {
+                if (4n * q + r - t < n * t) {
+                    yield Number(n);
+                    let nr = 10n * (r - n * t);
+                    n = ((10n * (3n * q + r)) / t) - 10n * n;
+                    q = 10n * q;
+                    r = nr;
+                } else {
+                    let nr = (2n * q + r) * l;
+                    let nn = (q * (7n * k + 2n) + r * l) / (t * l);
+                    q = q * k;
+                    t = t * l;
+                    l = l + 2n;
+                    k = k + 1n;
+                    n = nn;
+                    r = nr;
+                }
+                // Yield to the main thread occasionally to keep UI responsive
+                if (k % 50n === 0n) await new Promise(r => setTimeout(r, 0));
+            }
+        }
+
+        function toggleInfinite() {
+            infiniteMode = !infiniteMode;
+            document.getElementById('limitInput').disabled = infiniteMode;
+            document.getElementById('stats').innerText = infiniteMode ? "Infinite Mode Enabled" : "Manual Limit Enabled";
+        }
+
+        function stopPi() {
+            isRunning = false;
+        }
+
+        async function startPi() {
+            if (isRunning) return;
+            isRunning = true;
+            
+            const digitsDisplay = document.getElementById('digits');
+            const intDisplay = document.getElementById('intPart');
+            const dotDisplay = document.getElementById('dot');
+            const stats = document.getElementById('stats');
+            
+            digitsDisplay.innerText = "";
+            intDisplay.innerText = "";
+            dotDisplay.innerText = "";
+            
+            currentLimit = parseInt(document.getElementById('limitInput').value);
+            let count = 0;
+            const gen = piGenerator();
+
+            for await (const digit of gen) {
+                if (!isRunning) break;
+
+                if (count === 0) {
+                    intDisplay.innerText = digit;
+                    dotDisplay.innerText = ".";
+                } else {
+                    digitsDisplay.innerText += digit;
+                }
+
+                count++;
+                stats.innerText = `Digits calculated: ${count}`;
+
+                if (!infiniteMode && count > currentLimit) break;
+                
+                // Auto-scroll to bottom
+                const container = document.getElementById('piContainer');
+                container.scrollTop = container.scrollHeight;
+            }
+            
+            isRunning = false;
+            stats.innerText += " - Finished.";
+        }
+    </script>
+</body>
+</html>
